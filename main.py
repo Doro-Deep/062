@@ -24,8 +24,9 @@ def main():
             elif event.type == pygame.MOUSEBUTTONDOWN and game_state == "playing":
                 handle_mouse_click(event, game_manager, ui_manager)
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_r and game_state != "playing":
+                if event.key == pygame.K_r:
                     game_manager.reset()
+                    ui_manager.reset()
                     game_state = "playing"
         
         if game_state == "playing":
@@ -46,7 +47,9 @@ def handle_mouse_click(event, game_manager, ui_manager):
     tower_selected = ui_manager.get_selected_tower()
     
     if tower_selected:
-        game_manager.place_tower(tower_selected, mouse_pos)
+        placed = game_manager.place_tower(tower_selected, mouse_pos)
+        if placed:
+            ui_manager.reset()
     else:
         tower_clicked = ui_manager.tower_clicked(mouse_pos)
         if tower_clicked:

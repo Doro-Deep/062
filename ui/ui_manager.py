@@ -1,4 +1,6 @@
 import pygame
+import sys
+import os
 from config import *
 
 
@@ -31,14 +33,72 @@ class UIManager:
         
         return buttons
     
+    def _get_chinese_font(self):
+        font_candidates = [
+            ("simhei", None),
+            ("simsun", None),
+            ("msyh", None),
+            ("simkai", None),
+            ("simfang", None),
+            ("microsoft yahei", None),
+            ("arial unicode ms", None),
+        ]
+        
+        if sys.platform == "win32":
+            windir = os.environ.get("WINDIR", "C:\\Windows")
+            font_paths = [
+                os.path.join(windir, "Fonts", "simhei.ttf"),
+                os.path.join(windir, "Fonts", "simsun.ttc"),
+                os.path.join(windir, "Fonts", "msyh.ttc"),
+                os.path.join(windir, "Fonts", "simkai.ttf"),
+                os.path.join(windir, "Fonts", "simfang.ttf"),
+            ]
+            for font_path in font_paths:
+                if os.path.exists(font_path):
+                    font_candidates.insert(0, (None, font_path))
+        
+        for font_name, font_path in font_candidates:
+            try:
+                if font_path:
+                    font = pygame.font.Font(font_path, 24)
+                    test = font.render("测试", True, (0, 0, 0))
+                    return font_path
+                else:
+                    font = pygame.font.SysFont(font_name, 24)
+                    if font:
+                        test = font.render("测试", True, (0, 0, 0))
+                        return font_name
+            except:
+                continue
+        
+        return None
+    
     def _init_fonts(self):
         try:
             pygame.font.init()
             
-            self.font = pygame.font.Font(None, 24)
-            self.big_font = pygame.font.Font(None, 60)
-            self.small_font = pygame.font.Font(None, 36)
+            font_source = self._get_chinese_font()
             
+            if font_source:
+                try:
+                    if os.path.exists(str(font_source)):
+                        self.font = pygame.font.Font(font_source, 24)
+                        self.big_font = pygame.font.Font(font_source, 60)
+                        self.small_font = pygame.font.Font(font_source, 36)
+                    else:
+                        self.font = pygame.font.SysFont(font_source, 24)
+                        self.big_font = pygame.font.SysFont(font_source, 60)
+                        self.small_font = pygame.font.SysFont(font_source, 36)
+                except Exception as e:
+                    print(f"字体加载失败: {e}")
+                    self.font = pygame.font.Font(None, 24)
+                    self.big_font = pygame.font.Font(None, 60)
+                    self.small_font = pygame.font.Font(None, 36)
+            else:
+                self.font = pygame.font.Font(None, 24)
+                self.big_font = pygame.font.Font(None, 60)
+                self.small_font = pygame.font.Font(None, 36)
+                
         except Exception as e:
             print(f"字体初始化警告: {e}")
             self.font = None
@@ -50,8 +110,12 @@ class UIManager:
             return None
         try:
             return font.render(str(text), True, color)
-        except:
+        except Exception as e:
+            print(f"文本渲染失败: {e}")
             return None
+    
+    def reset(self):
+        self.selected_tower = None
     
     def get_selected_tower(self):
         return self.selected_tower
@@ -79,9 +143,9 @@ class UIManager:
         self._draw_hud(screen, game_manager)
         
         if game_state == "won":
-            self._draw_game_over(screen, "You Win!", GREEN)
+            self._draw_game_over(screen, "你赢了！", GREEN)
         elif game_state == "lost":
-            self._draw_game_over(screen, "Game Over!", RED)
+            self._draw_game_over(screen, "游戏结束！", RED)
     
     def _draw_map(self, screen, game_manager):
         for grid_pos in MAP_PATH:
@@ -144,9 +208,9 @@ class UIManager:
                 screen.blit(cost_surface, (rect.x + 5, rect.y + 35))
     
     def _draw_hud(self, screen, game_manager):
-        gold_text = f"Gold: {game_manager.gold}"
-        lives_text = f"Lives: {game_manager.lives}"
-        wave_text = f"Wave: {game_manager.wave_manager.get_current_wave()}/{game_manager.wave_manager.get_total_waves()}"
+        gold_text = f"金币: {game_manager.gold}"
+        lives_text = f"生命: {game_manager.lives}"
+        wave_text = f"波次: {game_manager.wave_manager.get_current_wave()}/{game_manager.wave_manager.get_total_waves()}"
         
         gold_surface = self._safe_render(self.font, gold_text, BLACK)
         lives_surface = self._safe_render(self.font, lives_text, BLACK)
@@ -165,14 +229,12 @@ class UIManager:
         screen.blit(overlay, (0, 0))
         
         text_surface = self._safe_render(self.big_font, message, color)
-        restart_surface = self._safe_render(self.small_font, "Press R to Restart", WHITE)
+        restart_surface = self._safe_render(self.small_font, "按 R 重新开始", WHITE)
         
         if text_surface:
             text_x = (SCREEN_WIDTH - text_surface.get_width()) // 2
             text_y = (SCREEN_HEIGHT - text_surface.get_height()) // 2 - 30
             screen.blit(text_surface, (text_x, text_y))
-        else:
-            pygame.draw.rect(screen, color, (SCREEN_WIDTH//2 - 100, SCREEN_HEIGHT//2 - 50, 200, 50))
         
         if restart_surface:
             restart_x = (SCREEN_WIDTH - restart_surface.get_width()) // 2
