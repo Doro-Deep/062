@@ -1,0 +1,180 @@
+import pygame
+from config import *
+
+
+class UIManager:
+    def __init__(self, screen):
+        self.screen = screen
+        self.selected_tower = None
+        self.font = None
+        self.big_font = None
+        self.small_font = None
+        self.tower_buttons = self._create_tower_buttons()
+        self._init_fonts()
+    
+    def _create_tower_buttons(self):
+        buttons = []
+        button_width = 120
+        button_height = 60
+        spacing = 20
+        start_x = SCREEN_WIDTH - (button_width + spacing) * 3
+        y = 20
+        
+        for idx, (tower_type, config) in enumerate(TOWER_TYPES.items()):
+            x = start_x + idx * (button_width + spacing)
+            button_rect = pygame.Rect(x, y, button_width, button_height)
+            buttons.append({
+                "type": tower_type,
+                "rect": button_rect,
+                "config": config
+            })
+        
+        return buttons
+    
+    def _init_fonts(self):
+        try:
+            pygame.font.init()
+            
+            self.font = pygame.font.Font(None, 24)
+            self.big_font = pygame.font.Font(None, 60)
+            self.small_font = pygame.font.Font(None, 36)
+            
+        except Exception as e:
+            print(f"字体初始化警告: {e}")
+            self.font = None
+            self.big_font = None
+            self.small_font = None
+    
+    def _safe_render(self, font, text, color):
+        if font is None:
+            return None
+        try:
+            return font.render(str(text), True, color)
+        except:
+            return None
+    
+    def get_selected_tower(self):
+        return self.selected_tower
+    
+    def select_tower(self, tower_type):
+        if self.selected_tower == tower_type:
+            self.selected_tower = None
+        else:
+            self.selected_tower = tower_type
+    
+    def tower_clicked(self, mouse_pos):
+        for button in self.tower_buttons:
+            if button["rect"].collidepoint(mouse_pos):
+                return button["type"]
+        return None
+    
+    def draw(self, screen, game_manager, game_state):
+        screen.fill(KITCHEN_COLOR)
+        
+        self._draw_map(screen, game_manager)
+        self._draw_towers(screen, game_manager)
+        self._draw_enemies(screen, game_manager)
+        self._draw_projectiles(screen, game_manager)
+        self._draw_tower_buttons(screen, game_manager)
+        self._draw_hud(screen, game_manager)
+        
+        if game_state == "won":
+            self._draw_game_over(screen, "You Win!", GREEN)
+        elif game_state == "lost":
+            self._draw_game_over(screen, "Game Over!", RED)
+    
+    def _draw_map(self, screen, game_manager):
+        for grid_pos in MAP_PATH:
+            x = grid_pos[0] * GRID_SIZE
+            y = grid_pos[1] * GRID_SIZE
+            rect = pygame.Rect(x, y, GRID_SIZE, GRID_SIZE)
+            pygame.draw.rect(screen, PATH_COLOR, rect)
+            pygame.draw.rect(screen, GRAY, rect, 2)
+        
+        for grid_pos in TOWER_SPOTS:
+            x = grid_pos[0] * GRID_SIZE
+            y = grid_pos[1] * GRID_SIZE
+            rect = pygame.Rect(x, y, GRID_SIZE, GRID_SIZE)
+            
+            if grid_pos not in game_manager.occupied_spots:
+                pygame.draw.rect(screen, LIGHT_GRAY, rect)
+                pygame.draw.rect(screen, GRAY, rect, 2)
+                
+                if self.selected_tower:
+                    cost = TOWER_TYPES[self.selected_tower]["cost"]
+                    if game_manager.gold >= cost:
+                        pygame.draw.rect(screen, (150, 255, 150), rect)
+                    pygame.draw.rect(screen, GREEN, rect, 3)
+    
+    def _draw_towers(self, screen, game_manager):
+        for tower in game_manager.towers:
+            tower.draw(screen, show_range=False)
+    
+    def _draw_enemies(self, screen, game_manager):
+        for enemy in game_manager.enemies:
+            enemy.draw(screen)
+    
+    def _draw_projectiles(self, screen, game_manager):
+        for tower in game_manager.towers:
+            if hasattr(tower, 'draw_projectiles'):
+                tower.draw_projectiles(screen)
+    
+    def _draw_tower_buttons(self, screen, game_manager):
+        for button in self.tower_buttons:
+            rect = button["rect"]
+            config = button["config"]
+            tower_type = button["type"]
+            
+            color = config["color"]
+            if game_manager.gold < config["cost"]:
+                color = GRAY
+            
+            if self.selected_tower == tower_type:
+                pygame.draw.rect(screen, YELLOW, rect.inflate(4, 4))
+            
+            pygame.draw.rect(screen, color, rect)
+            pygame.draw.rect(screen, BLACK, rect, 2)
+            
+            name_surface = self._safe_render(self.font, config["name"], BLACK)
+            cost_surface = self._safe_render(self.font, f"${config['cost']}", BLACK)
+            
+            if name_surface:
+                screen.blit(name_surface, (rect.x + 5, rect.y + 5))
+            if cost_surface:
+                screen.blit(cost_surface, (rect.x + 5, rect.y + 35))
+    
+    def _draw_hud(self, screen, game_manager):
+        gold_text = f"Gold: {game_manager.gold}"
+        lives_text = f"Lives: {game_manager.lives}"
+        wave_text = f"Wave: {game_manager.wave_manager.get_current_wave()}/{game_manager.wave_manager.get_total_waves()}"
+        
+        gold_surface = self._safe_render(self.font, gold_text, BLACK)
+        lives_surface = self._safe_render(self.font, lives_text, BLACK)
+        wave_surface = self._safe_render(self.font, wave_text, BLACK)
+        
+        if gold_surface:
+            screen.blit(gold_surface, (20, SCREEN_HEIGHT - 50))
+        if lives_surface:
+            screen.blit(lives_surface, (150, SCREEN_HEIGHT - 50))
+        if wave_surface:
+            screen.blit(wave_surface, (280, SCREEN_HEIGHT - 50))
+    
+    def _draw_game_over(self, screen, message, color):
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 128))
+        screen.blit(overlay, (0, 0))
+        
+        text_surface = self._safe_render(self.big_font, message, color)
+        restart_surface = self._safe_render(self.small_font, "Press R to Restart", WHITE)
+        
+        if text_surface:
+            text_x = (SCREEN_WIDTH - text_surface.get_width()) // 2
+            text_y = (SCREEN_HEIGHT - text_surface.get_height()) // 2 - 30
+            screen.blit(text_surface, (text_x, text_y))
+        else:
+            pygame.draw.rect(screen, color, (SCREEN_WIDTH//2 - 100, SCREEN_HEIGHT//2 - 50, 200, 50))
+        
+        if restart_surface:
+            restart_x = (SCREEN_WIDTH - restart_surface.get_width()) // 2
+            restart_y = SCREEN_HEIGHT // 2 + 20
+            screen.blit(restart_surface, (restart_x, restart_y))
